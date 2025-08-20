@@ -124,3 +124,10 @@ async def property_submit(p: PropertyIn):
 
     return {"Don gia": trung_binh_cuoi_cung,
             "Gia": p.land_area * trung_binh_cuoi_cung}
+
+@app.get("/predict_chart")
+async def predict_chart():
+    try:
+        return {"msg": "This function will be develop soon."}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
