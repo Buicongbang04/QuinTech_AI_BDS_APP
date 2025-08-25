@@ -2,16 +2,20 @@ import streamlit as st
 import requests
 import time
 from datetime import date
+import plotly.graph_objects as go
 
 st.set_page_config(page_title="Tra thông tin đất", layout="wide")
 API_BASE = st.secrets.get("API_BASE", "http://localhost:8000")
+
 
 # Handle error function
 def error_toast(msg: str):
     st.toast(msg)
 
+
 def success_toast(msg: str):
     st.toast(msg)
+
 
 # ===== Load Data =====
 def load_city_map():
@@ -21,16 +25,18 @@ def load_city_map():
         city_map = res.json()
         return city_map
     except requests.exceptions.HTTPError as e:
-        msg = res.json().get("detail", str(e))
+        msg = str(e)
         error_toast(f"{msg}")
         return {}
     except Exception as e:
         error_toast(f"Error loading city map: {e}")
         return {}
 
+
 city_map = load_city_map()
 cities = sorted(city_map.keys())
 pcities = sorted(city_map.keys())
+
 
 # ===== Callback =====
 # Định giá
@@ -44,6 +50,7 @@ def update_districts():
     st.session_state.street = None
     update_area()
 
+
 def update_wards():
     city = st.session_state.city
     district = st.session_state.district
@@ -53,6 +60,7 @@ def update_wards():
     st.session_state.street = None
     update_area()
 
+
 def update_streets():
     city = st.session_state.city
     district = st.session_state.district
@@ -61,8 +69,10 @@ def update_streets():
     st.session_state.street = None
     update_area()
 
+
 def update_area():
     st.session_state.land_area = 0.0
+
 
 # Dự báo
 def pupdate_districts():
@@ -75,6 +85,7 @@ def pupdate_districts():
     st.session_state.pstreet = None
     pupdate_area()
 
+
 def pupdate_wards():
     city = st.session_state.pcity
     district = st.session_state.pdistrict
@@ -84,16 +95,10 @@ def pupdate_wards():
     st.session_state.pstreet = None
     pupdate_area()
 
-def pupdate_streets():
-    city = st.session_state.pcity
-    district = st.session_state.pdistrict
-    ward = st.session_state.pward
-    st.session_state.pstreets = sorted(city_map[city][district][ward])
-    st.session_state.pstreet = None
-    pupdate_area()
 
 def pupdate_area():
     st.session_state.pland_area = 0.0
+
 
 # ===== Initialization session state =====
 # Định giá
@@ -125,10 +130,6 @@ if "pwards" not in st.session_state:
     st.session_state.pwards = []
 if "pward" not in st.session_state:
     st.session_state.pward = None
-if "pstreets" not in st.session_state:
-    st.session_state.pstreets = []
-if "pstreet" not in st.session_state:
-    st.session_state.pstreet = None
 if "pland_area" not in st.session_state:
     st.session_state.pland_area = 0.0
 
@@ -144,35 +145,35 @@ with tab1:
         key="city",
         index=None,
         on_change=update_districts,
-        placeholder="Chọn thành phố"
-        )
+        placeholder="Chọn thành phố",
+    )
 
     st.selectbox(
-            "Quận/Huyện",
-            options=st.session_state.districts,
-            key="district",
-            index=None,
-            on_change=update_wards,
-            placeholder="Chọn quận/huyện"
-        )
+        "Quận/Huyện",
+        options=st.session_state.districts,
+        key="district",
+        index=None,
+        on_change=update_wards,
+        placeholder="Chọn quận/huyện",
+    )
 
     st.selectbox(
-            "Phường/Xã",
-            options=st.session_state.wards,
-            key="ward",
-            index=None,
-            on_change=update_streets,
-            placeholder="Chọn phường/xã"
-        )
+        "Phường/Xã",
+        options=st.session_state.wards,
+        key="ward",
+        index=None,
+        on_change=update_streets,
+        placeholder="Chọn phường/xã",
+    )
 
     st.selectbox(
-            "Đường",
-            options=st.session_state.streets,
-            key="street",
-            index=None,
-            on_change=update_area,
-            placeholder="Chọn đường"
-        )
+        "Đường",
+        options=st.session_state.streets,
+        key="street",
+        index=None,
+        on_change=update_area,
+        placeholder="Chọn đường",
+    )
     land_area = st.number_input("Diện tích đất (m²)", format="%.2f", key="land_area")
 
     # ===== Submit =====
@@ -180,11 +181,16 @@ with tab1:
 
     if submitted:
         errors = []
-        if not st.session_state.city: errors.append("Thành phố không được để trống.")
-        if not st.session_state.district: errors.append("Quận/Huyện không được để trống.")
-        if not st.session_state.ward: errors.append("Phường/Xã không được để trống.")
-        if not st.session_state.street: errors.append("Đường không được để trống.")
-        if st.session_state.land_area <= 0: errors.append("Diện tích đất không được để trống.")
+        if not st.session_state.city:
+            errors.append("Thành phố không được để trống.")
+        if not st.session_state.district:
+            errors.append("Quận/Huyện không được để trống.")
+        if not st.session_state.ward:
+            errors.append("Phường/Xã không được để trống.")
+        if not st.session_state.street:
+            errors.append("Đường không được để trống.")
+        if st.session_state.land_area <= 0:
+            errors.append("Diện tích đất không được để trống.")
 
         if errors:
             error_toast(errors[0])
@@ -205,7 +211,9 @@ with tab1:
                     col1, col2 = st.columns(2)
                     with col1:
                         st.write("**Địa chỉ**")
-                        st.write(f"{st.session_state.street}, {st.session_state.district}, {st.session_state.city}")
+                        st.write(
+                            f"{st.session_state.street}, {st.session_state.district}, {st.session_state.city}"
+                        )
                         st.write(f"**Diện tích:** {st.session_state.land_area} m²")
                     with col2:
                         st.write("**Ước tính (minh hoạ)**")
@@ -214,7 +222,7 @@ with tab1:
                     st.caption(data.get("note", ""))
 
                 except requests.exceptions.HTTPError as e:
-                    msg = r.json().get("detail", str(e))
+                    msg = str(e)
                     error_toast(f"Lỗi: {msg}")
 
             except Exception as e:
@@ -222,83 +230,96 @@ with tab1:
 # Tab 2: Dự báo nhà đất
 with tab2:
     st.title("📈 Dự báo nhà đất")
-    col1, col2 = st.columns(2)
-    with col1:
-        r = requests.get(f"{API_BASE}/predict_chart")
-        r.raise_for_status()
-        data = r.json()
-        st.write(data.get("msg"))
-    with col2:
-        # ===== Form Input =====
-        st.selectbox(
-            "Thành phố",
-            options=pcities,
-            key="pcity",
-            index=None,
-            on_change=pupdate_districts,
-            placeholder="Chọn thành phố"
-            )
 
-        st.selectbox(
-                "Quận/Huyện",
-                options=st.session_state.pdistricts,
-                key="pdistrict",
-                index=None,
-                on_change=pupdate_wards,
-                placeholder="Chọn quận/huyện"
-            )
+    # ===== Form Input =====
+    st.selectbox(
+        "Thành phố",
+        options=pcities,
+        key="pcity",
+        index=None,
+        on_change=pupdate_districts,
+        placeholder="Chọn thành phố",
+    )
 
-        st.selectbox(
-                "Phường/Xã",
-                options=st.session_state.pwards,
-                key="pward",
-                index=None,
-                on_change=pupdate_streets,
-                placeholder="Chọn phường/xã"
-            )
+    st.selectbox(
+        "Quận/Huyện",
+        options=st.session_state.pdistricts,
+        key="pdistrict",
+        index=None,
+        on_change=pupdate_wards,
+        placeholder="Chọn quận/huyện",
+    )
 
-        st.selectbox(
-                "Đường",
-                options=st.session_state.pstreets,
-                key="pstreet",
-                index=None,
-                on_change=pupdate_area,
-                placeholder="Chọn đường"
-            )
-        land_area = st.number_input("Diện tích đất (m²)", format="%.2f", key="pland_area")
+    st.selectbox(
+        "Phường/Xã",
+        options=st.session_state.pwards,
+        key="pward",
+        index=None,
+        on_change=pupdate_area,
+        placeholder="Chọn phường/xã",
+    )
 
-        # ===== Submit =====
-        submitted = st.button("Gửi", key="Du bao")
-        if submitted:
-            errors = []
-            if not st.session_state.pcity: errors.append("Thành phố không được để trống.")
-            if not st.session_state.pdistrict: errors.append("Quận/Huyện không được để trống.")
-            if not st.session_state.pward: errors.append("Phường/Xã không được để trống.")
-            if not st.session_state.pstreet: errors.append("Đường không được để trống.")
-            if st.session_state.pland_area <= 0: errors.append("Diện tích đất không được để trống.")
+    land_area = st.number_input("Diện tích đất (m²)", format="%.2f", key="pland_area")
 
-            if errors:
-                error_toast(errors[0])
-            else:
+    # ===== Submit =====
+    submitted = st.button("Gửi", key="Du bao")
+    if submitted:
+        errors = []
+        if not st.session_state.pcity:
+            errors.append("Thành phố không được để trống.")
+        if not st.session_state.pdistrict:
+            errors.append("Quận/Huyện không được để trống.")
+        if not st.session_state.pward:
+            errors.append("Phường/Xã không được để trống.")
+        if st.session_state.pland_area <= 0:
+            errors.append("Diện tích đất không được để trống.")
+
+        if errors:
+            error_toast(errors[0])
+        else:
+            try:
+                success_toast("Gửi thành công!")
+                payload = {
+                    "city": st.session_state.pcity,
+                    "district": st.session_state.pdistrict,
+                    "ward": st.session_state.pward,
+                    "land_area": float(st.session_state.pland_area),
+                }
                 try:
-                    success_toast("Gửi thành công!")
-                    payload = {
-                        "city": st.session_state.pcity,
-                        "district": st.session_state.pdistrict,
-                        "ward": st.session_state.pward,
-                        "street": st.session_state.pstreet,
-                        "land_area": float(st.session_state.pland_area),
-                    }
-                    try:
-                        r = requests.post(f"{API_BASE}/estimate_cost", json=payload)
-                        r.raise_for_status()
-                        data = r.json()
-                        st.write(f"Predicted {date.today().year}: **{data['Gia']:,} đ**")
-                        st.write(f"Predicted {date.today().year + 1}: **{data['Gia'] * 1.05:,} đ**")
+                    r = requests.post(f"{API_BASE}/predict", json=payload)
+                    r.raise_for_status()
+                    data = r.json()
+                    st.write(f"Biểu đồ dự báo giá nhà đất tại {st.session_state.pward}")
 
-                    except requests.exceptions.HTTPError as e:
-                        msg = r.json().get("detail", str(e))
-                        error_toast(f"Lỗi: {msg}")
+                    fig = go.Figure()
+                    fig.add_trace(
+                        go.Scatter(
+                            x=data["timeline"],
+                            y=data["true"],
+                            mode="lines+markers",
+                            name="Thực tế",
+                        )
+                    )
+                    fig.add_trace(
+                        go.Scatter(
+                            x=data["timeline"],
+                            y=data["pred"],
+                            mode="lines+markers",
+                            name="Dự đoán + Tương lai",
+                        )
+                    )
 
-                except Exception as e:
-                    error_toast(f"Lỗi gọi API: {e}")
+                    fig.update_layout(
+                        xaxis_title="Thời gian",
+                        yaxis_title="Giá trị (m2)",
+                        template="plotly_white",
+                    )
+
+                    st.plotly_chart(fig, use_container_width=True)
+
+                except requests.exceptions.HTTPError as e:
+                    msg = str(e)
+                    error_toast(f"Lỗi: {msg}")
+
+            except Exception as e:
+                error_toast(f"Lỗi gọi API: {e}")
