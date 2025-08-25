@@ -131,3 +131,10 @@ async def predict_chart():
         return {"msg": "This function will be develop soon."}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+    
+@app.get("predict")
+async def predict():
+    try:
+        return {"msg": "This function will be develop soon."}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
