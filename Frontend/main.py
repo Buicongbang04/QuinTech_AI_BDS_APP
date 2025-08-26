@@ -1,8 +1,10 @@
 import streamlit as st
 import requests
-import time
-from datetime import date
+
+# import time
+# from datetime import date
 import plotly.graph_objects as go
+import pandas as pd
 
 st.set_page_config(page_title="Tra thông tin đất", layout="wide")
 API_BASE = st.secrets.get("API_BASE", "http://localhost:8000")
@@ -289,7 +291,22 @@ with tab2:
                     r = requests.post(f"{API_BASE}/predict", json=payload)
                     r.raise_for_status()
                     data = r.json()
+
+                    df = pd.DataFrame(
+                        {
+                            "Thời gian": data["timeline"][-3:],
+                            "Giá trị dự đoán": [
+                                "{:,}".format(val * st.session_state.pland_area)
+                                for val in data["predictions"]
+                            ],
+                        }
+                    )
+                    st.write(
+                        f"Bảng dự đoán giá nhà đất tại {st.session_state.pward} sau 3 tháng"
+                    )
+                    st.dataframe(df)
                     st.write(f"Biểu đồ dự báo giá nhà đất tại {st.session_state.pward}")
+                    st.write(data["timeline"])
 
                     fig = go.Figure()
                     fig.add_trace(
@@ -303,7 +320,7 @@ with tab2:
                     fig.add_trace(
                         go.Scatter(
                             x=data["timeline"],
-                            y=data["pred"],
+                            y=data["predictions"],
                             mode="lines+markers",
                             name="Dự đoán + Tương lai",
                         )

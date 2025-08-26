@@ -14,6 +14,9 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import ElasticNet
+import torch
+from sklearn.preprocessing import LabelEncoder, StandardScaler
+from model.landTransformer import Stockformer
 
 # ===== Connect MongoDB =====
 load_dotenv()
@@ -155,6 +158,7 @@ async def property_submit(p: PropertyIn):
 @app.post("/predict")
 async def predict(p: PropertyIn):
     try:
+        # --- Lấy dữ liệu từ MongoDB ---
         collection = app.state.db.giatrungbinh
         docs = collection.find({}, {"_id": 0})
 
@@ -172,11 +176,15 @@ async def predict(p: PropertyIn):
         if not data:
             raise HTTPException(status_code=404, detail="Không tìm thấy dữ liệu")
 
+        # --- Chuyển dữ liệu thành DataFrame ---
+        print("Chuyển dữ liệu thành DataFrame")
         df = pd.DataFrame(data).reset_index()
-        df["Phuong"] = p.ward
+        df["Phuong"] = " " + p.ward
         df.columns = ["Time", "GiaTri", "Phuong"]
         df.Time = pd.to_datetime(df.Time)
 
+        # --- Feature engineering ---
+        print("Bắt đầu quá trình Feature Engineering")
         df["year"] = df["Time"].dt.year
         df["month"] = df["Time"].dt.month
         df["quarter"] = df["Time"].dt.quarter
@@ -194,44 +202,76 @@ async def predict(p: PropertyIn):
             df.groupby("Phuong")["GiaTri_log"].shift(1).rolling(window=6).mean()
         )
         df = df.dropna().reset_index(drop=True)
+        print("Feature Engineering completed")
 
-        features = [
-            "year",
-            "month",
-            "quarter",
-            "month_sin",
-            "month_cos",
-            "GiaTri_log_lag1",
-            "GiaTri_log_lag2",
-            "GiaTri_log_lag3",
-            "GiaTri_log_roll3",
-            "GiaTri_log_roll6",
-        ]
-        target = "GiaTri_log"
-        x = df[features]
-        y = df[target]
+        # --- Load encoder & scaler từ training ---
+        print("Load Label encoding & Scaler")
+        le = joblib.load(
+            "/home/bang/Documents/QuinTech_AI_BDS_APP/Backend/model/label_encoder.pkl"
+        )
+        scaler = joblib.load(
+            "/home/bang/Documents/QuinTech_AI_BDS_APP/Backend/model/scaler.pkl"
+        )
+        print("Label encoding & Scaler loaded successfully")
 
-        model = ElasticNet(alpha=0.01, l1_ratio=1.0, random_state=42)
-        model.fit(x, y)
-        predictions = model.predict(x)
+        # Đang lỗi chỗ này nè
+        df = df.sample(n=50, replace=True, random_state=42).reset_index(drop=True)
 
-        # --- Dự đoán 1 điểm tương lai ---
-        X_last = x.iloc[-1].values.reshape(1, -1) # type: ignore
-        future_pred = model.predict(X_last)[0]
+        features = scaler.feature_names_in_.tolist()
+        phuong_col = "Phuong"
+        seq_len = 24
+        pred_len = 3
 
-        # Ghép thêm điểm mới vào chuỗi dự đoán
-        pred = np.append(predictions, future_pred)
+        # Encode phuong bằng encoder đã train
+        df[phuong_col] = le.transform(df[phuong_col])
 
-        pred = np.expm1(pred)
+        # Chuẩn hóa features bằng scaler đã train
+        df[features] = scaler.transform(df[features])
+        print("Features scaled successfully")
+
+        # --- Chuẩn bị input ---
+        if len(df) < seq_len:
+            print("Không đủ dữ liệu để dự báo")
+            raise HTTPException(status_code=400, detail="Không đủ dữ liệu để dự báo")
+
+        x = df.iloc[-seq_len:][features].values.astype("float32")
+        phuong = df.iloc[-1][phuong_col]
+
+        # --- Load model ---
+        print("Load model")
+        checkpoint = (
+            "/home/bang/Documents/QuinTech_AI_BDS_APP/Backend/model/stockformer.pt"
+        )
+        model = Stockformer(
+            num_features=len(features),
+            num_phuong=len(le.classes_),  # phải khớp với lúc train
+            d_model=128,
+            nhead=4,
+            num_layers=3,
+            output_len=pred_len,
+        )
+        model.load_state_dict(torch.load(checkpoint, map_location="cpu"))
+        model.eval()
+        print("Model loaded successfully")
+
+        # --- Dự báo ---
+        print("Bắt đầu quá trình Dự báo")
+        with torch.no_grad():
+            xb = torch.tensor(x).unsqueeze(0)  # [1, seq_len, features]
+            phuongb = torch.tensor([phuong])  # [1]
+            preds = model(xb, phuongb)
+
+        pred = np.expm1(preds.detach().cpu().numpy()).flatten().tolist()
+        true = np.expm1(df["GiaTri"].to_numpy()).tolist()
         timeline = df.Time.dt.strftime("%Y-%m").tolist()
-        last_time = pd.to_datetime(timeline[-1])
-        timeline = timeline + [(last_time + pd.DateOffset(months=1)).strftime("%Y-%m")]
 
-        return {
-            "pred": pred.tolist(),
-            "true": df["GiaTri"].tolist(),
-            "timeline": timeline,
-        }
+        # tạo mốc thời gian tương lai
+        # last_time = pd.to_datetime(timeline[-1])
+        # for i in range(pred_len):
+        #     next_time = last_time + pd.DateOffset(months=i + 1)
+        #     timeline.append(next_time.strftime("%Y-%m"))
+
+        return {"predictions": pred, "true": true, "timeline": sorted(timeline)}
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

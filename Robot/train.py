@@ -1,5 +1,6 @@
 import pandas as pd
 import numpy as np
+import joblib
 import torch
 import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader
@@ -113,6 +114,8 @@ def train_model(config):
         )
 
     torch.save(model.state_dict(), "stockformer.pt")
+    joblib.dump(le, "label_encoder.pkl")
+    joblib.dump(scaler, "scaler.pkl")
     print("Training Finished: Model saved to stockformer.pt")
 
 
