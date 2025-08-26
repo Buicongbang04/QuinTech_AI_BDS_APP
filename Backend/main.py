@@ -216,7 +216,7 @@ async def predict(p: PropertyIn):
         predictions = model.predict(x)
 
         # --- Dự đoán 1 điểm tương lai ---
-        X_last = x.iloc[-1].values.reshape(1, -1)
+        X_last = x.iloc[-1].values.reshape(1, -1) # type: ignore
         future_pred = model.predict(X_last)[0]
 
         # Ghép thêm điểm mới vào chuỗi dự đoán
